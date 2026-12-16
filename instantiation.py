@@ -9,9 +9,6 @@ def set_seed(seed=0):
     np.random.seed(seed)
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
-    # Für absolute Reproduzierbarkeit (kann die Performance leicht senken)
-    #torch.backends.cudnn.deterministic = True
-    #torch.backends.cudnn.benchmark = False
 
 def Create_model(args):
     set_seed(args.seed)

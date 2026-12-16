@@ -62,38 +62,38 @@ def generate_community_edgelist(filename, num_nodes=1000, num_communities=5, p=0
     return file_path
 
 def main():
-    curv_HuRI2 = load_curvature('data/HuRI2.edgelist')
+    curv_HuRI = load_curvature('data/HuRI-PPI.edgelist')
     #for i in range(10):
-    #    indices = torch.randint(0, len(curv_HuRI2), (len(curv_HuRI2),)) #replace implicite
-    #    curv_HuRI2_bootstrap = curv_HuRI2[indices]
-    #    print(i, 'wasserstein distance curvature HuRI2 bootstrap', measure_distance(curv_HuRI2, curv_HuRI2_bootstrap))
+    #    indices = torch.randint(0, len(curv_HuRI), (len(curv_HuRI),)) #replace implicite
+    #    curv_HuRI_bootstrap = curv_HuRI[indices]
+    #    print(i, 'wasserstein distance curvature HuRI-PPI bootstrap', measure_distance(curv_HuRI, curv_HuRI_bootstrap))
 
     curv_Ohmnet = load_curvature('data/PPT-Ohmnet.edgelist')
     curv_Pathways = load_curvature('data/PP-Pathways.edgelist')
     curv_Decagon = load_curvature('data/PP-Decagon.edgelist')
     
     axes = plt.subplots(2, 2, figsize=(10, 8))[1]
-    sns.histplot(curv_HuRI2, ax=axes[0, 0])
+    sns.histplot(curv_HuRI, ax=axes[0, 0])
     sns.histplot(curv_Ohmnet, ax=axes[0, 1])
     sns.histplot(curv_Pathways, ax=axes[1, 0])
     sns.histplot(curv_Decagon, ax=axes[1, 1])
-    axes[0, 0].set_title('Curvature HuRI2')
+    axes[0, 0].set_title('Curvature HuRI-PPI')
     axes[0, 1].set_title('Curvature PPT-Ohmnet')
     axes[1, 0].set_title('Curvature PP-Pathways')
     axes[1, 1].set_title('Curvature PP-Decagon')
     plt.tight_layout()
     plt.savefig('new_curvature_plots.png', dpi=300)
     
-    print('wasserstein distance curvature HuRI2 PPT-Ohmnet', measure_distance(curv_HuRI2, curv_Ohmnet))
-    d_stat, p_value = stats.kstest(curv_HuRI2, curv_Ohmnet)
+    print('wasserstein distance curvature HuRI-PPI PPT-Ohmnet', measure_distance(curv_HuRI, curv_Ohmnet))
+    d_stat, p_value = stats.kstest(curv_HuRI, curv_Ohmnet)
     print(f"KS statistics: {d_stat}")
     print(f"p value: {p_value}")
-    print('wasserstein distance curvature HuRI2 PP-Pathways', measure_distance(curv_HuRI2, curv_Pathways))
-    d_stat, p_value = stats.kstest(curv_HuRI2, curv_Pathways)
+    print('wasserstein distance curvature HuRI-PPI PP-Pathways', measure_distance(curv_HuRI, curv_Pathways))
+    d_stat, p_value = stats.kstest(curv_HuRI, curv_Pathways)
     print(f"KS statistics: {d_stat}")
     print(f"p value: {p_value}")
-    print('wasserstein distance curvature HuRI2 PP-Decagon', measure_distance(curv_HuRI2, curv_Decagon))
-    d_stat, p_value = stats.kstest(curv_HuRI2, curv_Decagon)
+    print('wasserstein distance curvature HuRI-PPI PP-Decagon', measure_distance(curv_HuRI, curv_Decagon))
+    d_stat, p_value = stats.kstest(curv_HuRI, curv_Decagon)
     print(f"KS statistics: {d_stat}")
     print(f"p value: {p_value}")
     print('wasserstein distance curvature PPT-Ohmnet PP-Pathways', measure_distance(curv_Ohmnet, curv_Pathways))
@@ -109,13 +109,13 @@ def main():
     print(f"KS statistics: {d_stat}")
     print(f"p value: {p_value}")
     
-    best_file_HuRI2 = 'data/simulated8.edgelist'
+    best_file_HuRI = 'data/simulated8.edgelist'
     best_file_Ohmnet = 'data/simulated8.edgelist'
     best_file_Pathways = 'data/simulated8.edgelist'
     best_file_Decagon = 'data/simulated8.edgelist'
     curv_simulated8 = load_curvature('data/simulated8.edgelist')
     
-    best_dist_HuRI2 = measure_distance(curv_HuRI2, curv_simulated8)
+    best_dist_HuRI = measure_distance(curv_HuRI, curv_simulated8)
     best_dist_Ohmnet = measure_distance(curv_Ohmnet, curv_simulated8)
     best_dist_Pathways = measure_distance(curv_Pathways, curv_simulated8)
     best_dist_Decagon = measure_distance(curv_Decagon, curv_simulated8)
@@ -130,11 +130,11 @@ def main():
                     file_path = f"simulated_data/simulated_{num_nodes}_{num_communities}_p{p}_q{q}.edgelist"
                     curv_simulated = load_curvature(file_path)
                     
-                    #HuRI2
-                    current_dist_HuRI2 = measure_distance(curv_HuRI2, curv_simulated)
-                    if current_dist_HuRI2 < best_dist_HuRI2:
-                        best_dist_HuRI2 = current_dist_HuRI2
-                        best_file_HuRI2 = file_path
+                    #HuRI-PPI
+                    current_dist_HuRI = measure_distance(curv_HuRI, curv_simulated)
+                    if current_dist_HuRI < best_dist_HuRI:
+                        best_dist_HuRI = current_dist_HuRI
+                        best_file_HuRI = file_path
                     #PPT-Ohmnet
                     current_dist_Ohmnet = measure_distance(curv_Ohmnet, curv_simulated)
                     if current_dist_Ohmnet < best_dist_Ohmnet:
@@ -151,10 +151,10 @@ def main():
                         best_dist_Decagon = current_dist_Decagon
                         best_file_Decagon = file_path
                     
-    #HuRI2
-    print(best_file_HuRI2, best_dist_HuRI2)
-    curv_simulated = load_curvature(best_file_HuRI2)
-    d_stat, p_value = stats.kstest(curv_HuRI2, curv_simulated)
+    #HuRI-PPI
+    print(best_file_HuRI, best_dist_HuRI)
+    curv_simulated = load_curvature(best_file_HuRI)
+    d_stat, p_value = stats.kstest(curv_HuRI, curv_simulated)
     print(f"KS statistics: {d_stat}")
     print(f"p value: {p_value}")
     

@@ -1,6 +1,5 @@
 import argparse
 
-
 def settings():
     parser = argparse.ArgumentParser() 
 
@@ -20,8 +19,8 @@ def settings():
     parser.add_argument('--aggregator', choices=['GCN'], default='GCN',
                         help='Message passing framework adopted in CGCN. Default is GCN.')
 
-    parser.add_argument('--in_file', type=str,default='data/HuRI2.edgelist',
-                        help='Path to data fold. e.g., data/ChCh-Miner.edgelist')
+    parser.add_argument('--in_file', type=str,default='data/HuRI-PPI.edgelist',
+                        help='Path to the edge list, e.g., data/HuRI-PPI.edgelist')
 
     parser.add_argument('--out_file', type=str,default='result.txt',
                         help='Path to data result file. e.g., result.txt')
@@ -39,9 +38,9 @@ def settings():
                         help='Weight decay (L2 loss on parameters) Default is 5e-4.')
 
     parser.add_argument('--batch', type=int, default=128,
-                        help='Batch size. Default is 256.')
+                        help='Batch size. Default is 128.')
 
-    parser.add_argument('--epochs', type=int, default=30, #100
+    parser.add_argument('--epochs', type=int, default=30,
                         help='Number of epochs to train. Default is 30.')
 
     parser.add_argument('--network_ratio', type=float, default=1,
@@ -55,43 +54,31 @@ def settings():
 
     parser.add_argument('--loss_ratio3', type=float, default=0.1,
                         help='Ratio of task3. Default is 0.1')
-    
-    parser.add_argument('--correlation', action='store_true', default=False,
-                       help='Compute correlation between curvature and loss. Default is False.')
-    
+
     parser.add_argument('--significance', action='store_true', default=False,
                        help='Compute if usage of curvature yields a significant improvement. Default is False.')
-    
-    parser.add_argument('--corr_significance', action='store_true', default=False,
-                       help='Compute if usage of curvature yields a significant change in correlation. Default is False.')
-    
-    parser.add_argument('--squared_significance', action='store_true', default=False,
-                       help='Compute if negative squaring of curvature yields a significant change in correlation. Default is False.')
 
     parser.add_argument('--no_curvature', action='store_true', default=False,
                        help='Determines that no curvature is used in the message passing process. Default is False.')
     
     parser.add_argument('--squared', action='store_true', default=False,
-                       help='Takes the negative square of the curavture in the message passing process. Default ist False.')
+                       help='Takes the negative square of the curvature in the message passing process. Default is False.')
 
     parser.add_argument('--hist_file', type=str,default='',
-                        help='Path to file where curvature histogram will be safed, e.g., hist.png')
+                        help='Path to file where curvature histogram will be saved, e.g., hist.png')
     
     parser.add_argument('--scatter_file', type=str,default='',
-                        help='Path to file where loss vs curvature scatter will be safed, e.g., scatter.png')
+                        help='Path to file where loss vs curvature scatter will be saved, e.g., scatter.png')
     
     parser.add_argument('--loss_curvature', action='store_true', default=False,
                         help='Use curvature in the loss.')
     
     parser.add_argument('--hard_negatives', action='store_true', default=False,
-                        help='For neagtive examples sample especially negative edges.')
+                        help='For negative examples sample especially negatively curved edges.')
     
     parser.add_argument('--rewiring', action='store_true', default=False,
                         help='Use SDRF for rewiring.')
-    
-    parser.add_argument('--balanced', action='store_true', default=False,
-                        help='Stratify train set on ORC.')
-    
+
     # GCN parameters
     parser.add_argument('--dimensions', type=int, default=128,
                         help='dimensions of feature. Default is 128.')
@@ -106,7 +93,7 @@ def settings():
                         help='Number of hidden units for decoding layer 1. Default is 512.')
     
     parser.add_argument('--layer', default=1,
-                        help='Number of layers, either 1 or 2. Default is 1.')
+                        help='Number of GCN layers (1, 2, 3 or 4). Default is 1.')
 
     args = parser.parse_args()
 

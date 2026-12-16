@@ -1,19 +1,14 @@
 import networkx as nx
-import matplotlib.pyplot as plt
-import seaborn as sns
-from torch_geometric.data import Data
-from torch.utils.data import Dataset, DataLoader
-from torch_geometric.utils import to_undirected
-from utils import *
-from GraphRicciCurvature.FormanRicci import FormanRicci
-from GraphRicciCurvature.OllivierRicci import OllivierRicci
-from indices import compute_all_edge_metrics
-import pandas as pd
+import numpy as np
+import scipy.sparse as sp
+import torch
 import igraph as ig
 import leidenalg as la
-from pathlib import Path
+from torch_geometric.data import Data
+from torch.utils.data import Dataset, DataLoader
+from GraphRicciCurvature.OllivierRicci import OllivierRicci
 
-#from SDRF import compute_bfc, sdrf_rewire, SDRFRewiring
+from utils import normalize
 
 
 class Data_class(Dataset):
@@ -29,7 +24,6 @@ class Data_class(Dataset):
                 self.cluster1 = torch.full_like(triple[:, 0], float('inf'))
                 self.cluster2 = torch.full_like(triple[:, 1], float('inf'))
             else:
-                import numpy as np
                 self.cluster1 = torch.tensor(np.full_like(triple[:, 0], float('inf'), dtype=np.float32))
                 self.cluster2 = torch.tensor(np.full_like(triple[:, 1], float('inf'), dtype=np.float32))
         else: 
@@ -154,40 +148,40 @@ def get_negatives(unique_entity, negative, positive, args, batch_size=5000):
     return edge_index_o_neg, edge_cuva_neg
     
 def compute_leiden_clusters(edge_index):
-    # 1. Sicherstellen, dass wir ein NumPy-Array / Tensor auf der CPU haben
+    # 1. make sure we have a NumPy array on the CPU
     if hasattr(edge_index, 'detach'):
         arr = edge_index.detach().cpu().numpy()
     else:
         arr = np.array(edge_index)
         
-    # 2. WICHTIG: Wenn die Form (2, N) ist, transponieren zu (N, 2)
-    # Damit jede Zeile von 'arr' genau eine Kante [KnotenA, KnotenB] darstellt.
+    # 2. if the shape is (2, N), transpose to (N, 2)
+    #    so that every row of 'arr' is exactly one edge [node_a, node_b]
     if arr.shape[0] == 2 and arr.shape[1] != 2:
         arr = arr.T
 
-    # 3. Kanten-Tupel als saubere Strings erstellen
+    # 3. build edge tuples with string node names
     edge_tuples = [(str(row[0]), str(row[1])) for row in arr]
     g = ig.Graph.TupleList(edge_tuples, directed=False)
     
-    # 4. Leiden Algorithmus ausführen
+    # 4. run the Leiden algorithm
     partition = la.find_partition(g, la.ModularityVertexPartition)
     
-    # 5. Mapping erstellen
+    # 5. map node -> cluster
     node_to_cluster = {
         str(g.vs[i]["name"]): partition.membership[i] 
         for i in range(len(g.vs))
     }
     
-    # 6. Listen der Knoten direkt aus den korrigierten Zeilen holen
+    # 6. endpoints of every edge
     nodes1 = [str(row[0]) for row in arr]
     nodes2 = [str(row[1]) for row in arr]
     
-    # Debug-Check (optional):
+    # sanity check
     missing = [n for n in nodes1 if n not in node_to_cluster]
     if missing:
-        print(f"Achtung: Immer noch {len(missing)} fehlende Knoten!")
+        print(f"Warning: {len(missing)} nodes without cluster assignment!")
     
-    # 7. Cluster zuordnen
+    # 7. assign clusters to both endpoints
     cluster1 = [node_to_cluster.get(n) for n in nodes1]
     cluster2 = [node_to_cluster.get(n) for n in nodes2]
         
@@ -200,8 +194,6 @@ def load_data(args, val_ratio=0.1, test_ratio=0.2, fast=True):
     # read data
     print('Loading {0} seed{1} dataset...'.format(args.in_file, args.seed))
     positive = np.loadtxt(args.in_file, dtype=np.int64)
-    if positive[0].shape==1:
-        unique_entity = positive[0]
     G_all = nx.Graph()
     G_all.add_edges_from(positive)
     degree_dict = dict(G_all.degree())
@@ -221,8 +213,6 @@ def load_data(args, val_ratio=0.1, test_ratio=0.2, fast=True):
     positive = positive[:link_size]
     
     #get all edges and curvature values for the whole graph just for later analysis
-    edge_index_o_total = []
-    edge_cuva_total = []
     edge_index_o_total, edge_cuva_total = get_curvature(unique_entity, positive)
     
     # split data
@@ -243,13 +233,7 @@ def load_data(args, val_ratio=0.1, test_ratio=0.2, fast=True):
     np.random.seed(args.seed)
     np.random.shuffle(negative_all)
     negative = np.asarray(negative_all[:positive.shape[0]])
-    candidates = np.asarray(negative_all[:positive.shape[0]]*3)
-    print("Train positive shape & type:", train_positive.shape, train_positive.dtype)
-    print("Candidates shape & type:", candidates.shape, candidates.dtype)
-    print("Sample candidate tuple types:", type(candidates[0][0]), type(candidates[0][1]))
-    
-    
-    print("positve examples: %d, negative examples: %d." % (positive.shape[0], negative.shape[0]))
+    print("positive examples: %d, negative examples: %d." % (positive.shape[0], negative.shape[0]))
 
     
     adj_neg = sp.coo_matrix((np.ones(negative.shape[0]), (negative[:, 0], negative[:, 1])),
@@ -259,7 +243,6 @@ def load_data(args, val_ratio=0.1, test_ratio=0.2, fast=True):
     edge_index_o_total_neg = torch.tensor(np.vstack((edges_o_neg[0], edges_o_neg[1])), dtype=torch.long)
     cluster1, cluster2 = compute_leiden_clusters(edge_index_o_total)
     cluster1_neg, cluster2_neg = compute_leiden_clusters(edge_index_o_total_neg)
-    #print(cluster)
     
     #get curvature values of negative test edges for later analysis
     if not fast:
@@ -268,11 +251,7 @@ def load_data(args, val_ratio=0.1, test_ratio=0.2, fast=True):
     #add ground-truth value
     negative = np.concatenate([negative, np.zeros(negative.shape[0], dtype=np.int64).reshape(negative.shape[0], 1)], axis=1)
     
-    num_train_pos = len(positive) - (val_size + test_size)
-    if args.balanced:
-        train_data = np.vstack((positive[: -(val_size + test_size)], negative_balanced[: num_train_pos]))
-    else:
-        train_data = np.vstack((positive[: -(val_size + test_size)], negative[: -(val_size + test_size)]))
+    train_data = np.vstack((positive[: -(val_size + test_size)], negative[: -(val_size + test_size)]))
     val_data = np.vstack((positive[-(val_size + test_size): -test_size], negative[-(val_size + test_size): -test_size]))
     test_data = np.vstack((positive[-test_size:], negative[-test_size:]))        
 
@@ -406,14 +385,13 @@ def load_data(args, val_ratio=0.1, test_ratio=0.2, fast=True):
     # build data loader
     params = {'batch_size': args.batch, 'shuffle': True, 'num_workers': args.workers, 'drop_last': True}
 
-    #for safety reasons don't add curvature
-    training_set = Data_class(train_data, train_cuva) #Data_class(train_data, train_cuva)
+    training_set = Data_class(train_data, train_cuva)
     train_loader = DataLoader(training_set, **params)
 
-    validation_set = Data_class(val_data, val_cuva) #Data_class(val_data, torch.zeros(len(val_data)))
+    validation_set = Data_class(val_data, val_cuva)
     val_loader = DataLoader(validation_set, **params)
 
-    test_set = Data_class(test_data, test_cuva, test_cluster1, test_cluster2) #Data_class(test_data, test_cuva)
+    test_set = Data_class(test_data, test_cuva, test_cluster1, test_cluster2)
     test_loader = DataLoader(test_set, **params)
     
     # extract features, default is position
@@ -475,8 +453,8 @@ def load_data(args, val_ratio=0.1, test_ratio=0.2, fast=True):
     
     
     
-    #data_o includes data about the test set, this should not and will not be used for prediction, but only for later analysis
-    data_o = Data(x=x_o, edge_index=edge_index_o, edge_index_total=edge_index_o_total, curva=edge_cuva, curva_total=edge_cuva_total, node_curv_dict=node_curv_dict, node_curv_dict_train=node_curv_dict_train, node_curv_stats_dict=node_curv_stats_dict, node_curv_stats_dict_train = node_curv_stats_dict_train, num_nodes=unique_entity) #data_o includes data about the test set, this should not and will not be used for prediction, but only for later analysis
+    # data_o includes data about the test set; it is NOT used for prediction, only for later analysis
+    data_o = Data(x=x_o, edge_index=edge_index_o, edge_index_total=edge_index_o_total, curva=edge_cuva, curva_total=edge_cuva_total, node_curv_dict=node_curv_dict, node_curv_dict_train=node_curv_dict_train, node_curv_stats_dict=node_curv_stats_dict, node_curv_stats_dict_train = node_curv_stats_dict_train, num_nodes=unique_entity)
     
     
     print('Loading finished!')

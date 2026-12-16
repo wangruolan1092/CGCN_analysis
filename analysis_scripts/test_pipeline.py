@@ -10,8 +10,8 @@ from data_preprocess import load_data
 from instantiation import Create_model
 from train import train_model, test
 from torch.utils.data import Subset, DataLoader
-from significance import auc_significance, corr_significance
-from figures import impro_loss, loss_vs_impro_loss, loss_vs_impro_loss_original, loss_loss, hist, scatter_loss, scatter_uncertainty
+from analysis_scripts.significance import auc_significance
+from analysis_scripts.figures import impro_loss, loss_vs_impro_loss, loss_vs_impro_loss_original, loss_loss, hist, scatter_loss, scatter_uncertainty
 
 #test baseline and get plots
 def step1(data_o, train_loader, val_loader, test_loader, args):
